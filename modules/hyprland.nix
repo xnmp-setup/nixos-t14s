@@ -51,6 +51,65 @@ in
     args = [ "pwdfile=/etc/pinfile" ];
   };
 
+  # Rate-limit PIN guessing with pam_faillock. The pwdfile delay above only
+  # slows each individual attempt; this caps the total. After `deny` consecutive
+  # failures the lock screen refuses ALL credentials — PIN and password alike —
+  # for `unlock_time` seconds. That matters because with LUKS auto-unlocking at
+  # boot (TPM2), this lock screen is the primary gate against someone who powers
+  # on a stolen laptop, and the PIN is a low-entropy secret.
+  #
+  # Scoped to hyprlock, like the PIN itself — never login/sudo/sshd. The tally
+  # lives in /run/faillock (tmpfs), so a reboot clears any lockout; that is fine,
+  # since after a reboot an attacker faces the boot/LUKS gate anyway.
+  #
+  # Lock yourself out? Switch to a TTY (Ctrl+Alt+F2), log in with your account
+  # password, and run `faillock --user chong --reset` — or just wait out
+  # unlock_time. TTY/sudo/ssh never include faillock, so this is always reachable.
+  #
+  # Three integration points, mirroring the pam_faillock(8) reference config:
+  #   preauth  — refuse when the tally is already over the limit. With `required`
+  #              (not `requisite`) the rest of the stack still runs, so the denial
+  #              lands after the prompt, not before it — matches the reference.
+  #   authfail (after both auth modules) — record a failure
+  #   account  — clear the tally on success. Required here specifically because
+  #     pwdfile and pam_unix are both `sufficient`: a correct PIN short-circuits
+  #     the auth stack before any auth-phase success handler could run, but the
+  #     account phase always runs after a successful auth, so the reset lands.
+  security.pam.services.hyprlock.rules.auth.faillock-preauth = {
+    order = 11400; # ahead of pwdfile (11500) and pam_unix (11700)
+    control = "required";
+    modulePath = "${pkgs.pam}/lib/security/pam_faillock.so";
+    args = [ "preauth" "deny=5" "unlock_time=300" ];
+  };
+  security.pam.services.hyprlock.rules.auth.faillock-authfail = {
+    order = 12000; # after pam_unix (11700), before pam_deny (12500)
+    control = "[default=die]";
+    modulePath = "${pkgs.pam}/lib/security/pam_faillock.so";
+    args = [ "authfail" "deny=5" "unlock_time=300" ];
+  };
+  security.pam.services.hyprlock.rules.account.faillock = {
+    order = 11100;
+    control = "required";
+    modulePath = "${pkgs.pam}/lib/security/pam_faillock.so";
+  };
+
+  # Without this the block above is a silent no-op. pam_faillock opens the
+  # per-user tally with O_CREAT but never mkdir()s the parent, and linux-pam
+  # ships no tmpfiles rule, so /run/faillock simply does not exist. The
+  # conventional root:root 0755 dir (created by a root login transaction) is
+  # useless here: hyprlock runs as uid 1000, is not setuid, and faillock is
+  # scoped to hyprlock alone — no privileged transaction ever creates it. Absent
+  # a writable dir, open_tally() returns EACCES and authfail silently returns
+  # PAM_SUCCESS: the counter stays 0, deny=5 is never reached, and guessing is
+  # unlimited while *looking* rate-limited.
+  #
+  # So create it owned by chong. Tradeoff, accepted: a process running as chong
+  # can reset its own tally — no worse than the PIN hash already being readable
+  # by chong (see the pwdfile note above), and the threat is someone at a
+  # *locked* keyboard with no shell. On tmpfs, so lockouts also clear on reboot.
+  # After rebuild, verify empirically: 5 wrong PINs must actually lock the screen.
+  systemd.tmpfiles.rules = [ "d /run/faillock 0700 chong users -" ];
+
   # GPU / Wayland acceleration for the Radeon 680M (amdgpu + RADV via mesa).
   hardware.graphics = {
     enable = true;
