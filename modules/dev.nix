@@ -49,6 +49,12 @@
     sccache       # shared compiler cache across projects
     pkg-config openssl gcc gnumake
 
+    # --- AI coding agents ---
+    # OpenAI's Codex CLI. Unlike Claude Code (see note at the bottom) this one
+    # is a static Rust binary in nixpkgs, so it's pinned by flake.lock and
+    # updated with the rest of the system rather than self-updating.
+    codex
+
     # --- Sync / cloud (syncthing runs as a service in system.nix) ---
     rclone
 
