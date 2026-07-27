@@ -18,6 +18,14 @@
     # Your keifu fork (git-graph TUI) — development happens on chong-dev.
     keifu.url = "github:xnmp/keifu/chong-dev";
     keifu.inputs.nixpkgs.follows = "nixpkgs";
+
+    # Secure Boot. Replaces systemd-boot with a signed EFI stub so the firmware
+    # verifies the whole boot chain. Enabled to make TPM2-backed LUKS
+    # auto-unlock meaningful: the TPM releases the disk key against PCR 7
+    # (Secure Boot policy), which only resists tampering if Secure Boot is
+    # actually on. Pinned to a release tag, never master — this is boot path.
+    lanzaboote.url = "github:nix-community/lanzaboote/v1.1.0";
+    lanzaboote.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = { self, nixpkgs, nixos-hardware, ... }@inputs:
@@ -41,6 +49,10 @@
           nixos-hardware.nixosModules.common-gpu-amd
           nixos-hardware.nixosModules.common-pc-laptop
           nixos-hardware.nixosModules.common-pc-laptop-ssd
+
+          # Inert until `boot.lanzaboote.enable` is set (defaults to false), so
+          # importing it alone changes nothing about how this machine boots.
+          inputs.lanzaboote.nixosModules.lanzaboote
 
           ./hosts/t14s
         ];

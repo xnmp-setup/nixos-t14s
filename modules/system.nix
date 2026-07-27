@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   # Records when a sudo password was last *typed*, for the lock-screen rule
   # further down. Run by pam_exec from sudo's auth stack, which sudo only
@@ -21,6 +21,25 @@ in
   # --- Boot ---
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
+
+  # Secure Boot (lanzaboote) was evaluated and deliberately NOT adopted. The
+  # whole point of it here was to make a TPM2 PCR-7 binding trustworthy so LUKS
+  # could auto-unlock without a passphrase. Keeping the passphrase is the
+  # stronger position: the disk key exists only in your head, so a stolen laptop
+  # yields nothing, whereas TPM auto-unlock hands the key to hardware an
+  # attacker physically owns.
+  #
+  # Accepted residual risk: /boot is unencrypted and unsigned, so an attacker
+  # with repeated physical access could backdoor the initrd to capture the
+  # passphrase (evil maid). That is the ONLY thing Secure Boot would have bought
+  # here, and it is a targeted two-visit attack, not opportunistic theft.
+  #
+  # To revisit: `boot.lanzaboote = { enable = true; pkiBundle = "/var/lib/sbctl"; }`
+  # plus `systemd-boot.enable = lib.mkForce false` (they collide on
+  # system.build.installBootLoader). The flake input and sbctl stay for that; the
+  # keys already exist in /var/lib/sbctl. Note the first lanzaboote install GCs
+  # /boot/EFI/nixos and orphans the old loader entries, so a live USB is
+  # mandatory before that reboot — there is no unsigned fallback afterwards.
 
   # systemd-stage-1 initrd — replaces the legacy shell-script initrd with a
   # systemd one. Enabled as the prerequisite for TPM2-backed LUKS auto-unlock:
@@ -190,18 +209,23 @@ in
   };
 
   # --- Login: greetd + tuigreet launches Hyprland straight into your session ---
+  #
+  # start-hyprland, not Hyprland: it is the watchdog wrapper Hyprland ships and
+  # expects to be started by (it supervises the compositor and cleans up after a
+  # crash). Launching the binary directly works, but Hyprland warns on every
+  # startup that it was started without it.
   services.greetd = {
     enable = true;
     settings = {
       default_session = {
-        command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd Hyprland";
+        command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd start-hyprland";
         user = "greeter";
       };
       # Boot straight into Hyprland with no password prompt. default_session
       # above still applies after logout, so tuigreet remains the way back in
       # once this first session ends.
       initial_session = {
-        command = "Hyprland";
+        command = "start-hyprland";
         user = "chong";
       };
     };
@@ -250,5 +274,8 @@ in
   nixpkgs.config.allowUnfree = true; # obsidian, google-chrome, etc.
 
   # Base: chezmoi first so you can lay down all your dotfiles on first boot.
-  environment.systemPackages = with pkgs; [ chezmoi git vim wget curl ];
+  # sbctl manages the Secure Boot keys lanzaboote signs with (see flake.nix) and
+  # is the tool for inspecting/repairing that state — keep it installed, not
+  # nix-shell'd, since it may be needed when the machine will not boot.
+  environment.systemPackages = with pkgs; [ chezmoi git vim wget curl sbctl ];
 }
