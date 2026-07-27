@@ -10,6 +10,9 @@
     inputs.tauri-explorer.packages.${pkgs.system}.default
     # Your keifu fork (git-graph TUI), from its flake, chong-dev branch.
     inputs.keifu.packages.${pkgs.system}.default
+    # rtk (Rust Token Killer) — not in nixpkgs, built from source, see
+    # pkgs/rtk.nix for provenance.
+    (pkgs.callPackage ../pkgs/rtk.nix { })
   ] ++ (with pkgs; [
     # --- Terminals (all three you use; WezTerm is primary) ---
     wezterm ghostty kitty
@@ -78,5 +81,6 @@
 
   # Claude Code: NOT installed via nix — you use the self-updating native installer.
   # On first boot:  curl -fsSL https://claude.ai/install.sh | bash
-  # (ccstatusline + your rtk / bd tools also come via your own install + chezmoi.)
+  # (ccstatusline + your bd tool still come via your own install + chezmoi; rtk
+  # moved to a proper Nix derivation above — see pkgs/rtk.nix.)
 }
