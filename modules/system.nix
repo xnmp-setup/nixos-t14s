@@ -1,8 +1,50 @@
 { pkgs, ... }:
+let
+  # Records when a sudo password was last *typed*, for the lock-screen rule
+  # further down. Run by pam_exec from sudo's auth stack, which sudo only
+  # reaches when it decides to prompt — a run served from a valid timestamp
+  # skips PAM auth entirely — so this file's mtime is authentication time.
+  # (sudo's own /run/sudo/ts record is no good for this: it is refreshed on
+  # every successful sudo, so it answers "when did you last *use* sudo".)
+  #
+  # `: >` rather than touch: PAM gives the helper no useful PATH, and this way
+  # the stamp needs no runtime closure at all. umask leaves it root-owned 0644
+  # under root-owned /run — readable by the lock script, writable by nobody but
+  # root, so the rule below cannot be defeated by forging the mtime.
+  sudoAuthStamp = pkgs.writeShellScript "sudo-auth-stamp" ''
+    [ "$PAM_TYPE" = "auth" ] || exit 0
+    umask 022
+    : > "/run/sudo-auth-stamp.''${PAM_USER:-unknown}"
+  '';
+in
 {
   # --- Boot ---
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
+
+  # systemd-stage-1 initrd — replaces the legacy shell-script initrd with a
+  # systemd one. Enabled as the prerequisite for TPM2-backed LUKS auto-unlock:
+  # only systemd-cryptsetup honours the `tpm2-device=` crypttab option (the
+  # scripted initrd cannot talk to the TPM). No behavioural change by itself —
+  # the LUKS passphrase prompt still appears until a TPM2 keyslot is enrolled,
+  # and the cryptroot device (see hardware-configuration.nix) is unlocked
+  # natively by systemd. This config has no legacy initrd hooks
+  # (postDeviceCommands / preLVMCommands / resume), so nothing is silently
+  # dropped in the switch.
+  boot.initrd.systemd.enable = true;
+
+  # Failsafe for the systemd-initrd switch: force the internal (PS/2) keyboard's
+  # modules into the initrd so the LUKS passphrase prompt is always typable.
+  # Both initrd variants normally coldplug these via udev; this removes the one
+  # empirically-unverified risk of the switch — a passphrase prompt appearing
+  # with a dead keyboard. Merges with the list in hardware-configuration.nix and
+  # costs nothing when the modules are already loaded.
+  boot.initrd.availableKernelModules = [ "atkbd" "i8042" "serio_raw" ];
+
+  # Always show the boot menu for 10s. If the new initrd ever misbehaves, the
+  # previous (known-good) generation is one keypress away — and this menu runs in
+  # firmware before Linux, so its keyboard works even when the initrd's does not.
+  boot.loader.timeout = 10;
 
   # Deliberately the nixpkgs default kernel, NOT linuxPackages_latest. Rembrandt
   # (Radeon 680M) has been fully supported since ~5.17, so tracking mainline buys
@@ -108,6 +150,43 @@
     openDefaultPorts = true;
     overrideDevices = false; # keep the devices/folders you set up in the UI
     overrideFolders = false;
+  };
+
+  # --- sudo credential caching ---
+  #
+  # Policy: one password per session, expiring only once BOTH of these are true
+  #   1. the screen has been locked since the password was typed, and
+  #   2. more than an hour has passed since it was typed.
+  # Neither alone expires it — a lock and immediate unlock keeps you signed in,
+  # and so does a long uninterrupted stretch at the keyboard.
+  #
+  # sudo can express neither condition, so it is taken out of the decision
+  # entirely: the ticket never times out on its own, and ~/.config/hypr/lock.sh
+  # (from chezmoi) runs `sudo -K` when the rule above says it should. The two
+  # halves are coupled — if that script stops running, sudo caches forever.
+  #
+  # timestamp_type=global makes the ticket cover the whole login session rather
+  # than one tty at a time, which is the point of "one password per session".
+  # The cost, accepted deliberately: any process running as chong in any
+  # terminal can then sudo without a prompt for as long as the ticket lives.
+  security.sudo.extraConfig = ''
+    Defaults timestamp_type=global
+    Defaults timestamp_timeout=-1
+  '';
+
+  # order 11600 is deliberate: it puts this ahead of pam_unix (11700), which is
+  # `sufficient` and so returns before anything after it ever runs. The stamp is
+  # therefore written when the prompt *starts*, not when it succeeds. That is
+  # harmless — a prompt only happens when there is no valid ticket to protect —
+  # and `optional` means a failure here can never block sudo.
+  #
+  # seteuid is load-bearing: without it pam_exec drops to the real uid (chong),
+  # the write to /run fails silently, and the lock script then sees no stamp.
+  security.pam.services.sudo.rules.auth.stamp = {
+    order = 11600;
+    control = "optional";
+    modulePath = "${pkgs.pam}/lib/security/pam_exec.so";
+    args = [ "quiet" "seteuid" "${sudoAuthStamp}" ];
   };
 
   # --- Login: greetd + tuigreet launches Hyprland straight into your session ---
