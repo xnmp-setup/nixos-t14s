@@ -1,5 +1,22 @@
 { pkgs, lib, ... }:
 let
+  # CPU-intensive subprocesses spawned from an interactive terminal inherit the
+  # terminal's elevated priority until Ananicy applies a more specific rule.
+  # Keep this list to executables whose useful work is intrinsically batch-like;
+  # editors, language servers, and terminal frontends must remain interactive.
+  batchBuildProcesses = [
+    "cargo"
+    "rustc"
+    "cc1"
+    "cc1plus"
+    "clang"
+    "clang++"
+    "ld"
+    "ld.lld"
+    "lld"
+    "mold"
+  ];
+
   # Records when a sudo password was last *typed*, for the lock-screen rule
   # further down. Run by pam_exec from sudo's auth stack, which sudo only
   # reaches when it decides to prompt — a run served from a valid timestamp
@@ -153,6 +170,20 @@ in
     enable = true;
     package = pkgs.ananicy-cpp;
     rulesProvider = pkgs.ananicy-rules-cachyos;
+    extraRules =
+      map (name: {
+        inherit name;
+        type = "BG_CPUIO";
+      }) batchBuildProcesses
+      ++ [
+        # Vitest changes argv[0], so the ruleset's exact `node` rule no longer
+        # matches its workers. The periodic scan catches the renamed workers.
+        {
+          name = "vitest-worker";
+          name_regex = ''^node \(vitest [0-9]+\)$'';
+          type = "BG_CPUIO";
+        }
+      ];
   };
 
   # Fingerprint reader (T14s has one) — uncomment to enable:
