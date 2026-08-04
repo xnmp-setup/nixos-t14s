@@ -167,7 +167,6 @@ in
     wl-clipboard
     brightnessctl playerctl
     wlsunset      # night-light — what hyprland.conf actually launches
-    wl-mirror     # software mirror keeps wlsunset active on both physical outputs
     gammastep     # kept: the conf has a commented gammastep fallback line
     imv           # image viewer
     # polkit authentication agent. security.polkit is only the daemon; Hyprland
