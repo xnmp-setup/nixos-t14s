@@ -147,6 +147,27 @@ in
   services.gvfs.enable = true;  # without this Thunar cannot mount USB drives or use trash
   services.tumbler.enable = true; # thumbnails
 
+  # The shared Hyprland config starts this only on machines with a battery.
+  # Applying the shader before native output cloning keeps laptop mirrors
+  # color-matched; the timer reapplies the configured 19:00-07:00 schedule.
+  systemd.user.services.hyprshade = {
+    description = "Apply scheduled Hyprland screen shader";
+    path = [ pkgs.hyprland ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.hyprshade}/bin/hyprshade auto";
+    };
+  };
+  systemd.user.timers.hyprshade = {
+    description = "Apply Hyprland screen shader on schedule";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = [ "*-*-* 07:00:00" "*-*-* 19:00:00" ];
+      Persistent = true;
+      Unit = "hyprshade.service";
+    };
+  };
+
   # Your Wayland toolkit — reflects what's installed on your desktop.
   environment.systemPackages = with pkgs; [
     waybar
@@ -166,7 +187,7 @@ in
     hyprshot      # screenshots (you use this, not grim/slurp)
     wl-clipboard
     brightnessctl playerctl
-    wlsunset      # night-light — what hyprland.conf actually launches
+    hyprshade     # pre-clone night-light for native mirrored outputs
     gammastep     # kept: the conf has a commented gammastep fallback line
     imv           # image viewer
     # polkit authentication agent. security.polkit is only the daemon; Hyprland
