@@ -135,13 +135,20 @@ in
       # (see TLP's ppd FAQ). Platform profile only, deliberately.
       PLATFORM_PROFILE_ON_BAT = "low-power";
       PLATFORM_PROFILE_ON_AC = "performance";
-      # Protect a used battery: only charge 40%->80% for daily desk use.
+      # Protect a used battery: only charge 75%->85% for daily desk use.
       # For a long day out run `sudo tlp fullcharge` — one-shot, no rebuild, and
       # TLP restores these thresholds by itself on the next unplug. Do NOT "just set
       # STOP to 100": on ThinkPads that *disables* the threshold rather than
       # setting a 100% target.
-      START_CHARGE_THRESH_BAT0 = 40;
-      STOP_CHARGE_THRESH_BAT0 = 80;
+      #
+      # These are a hysteresis band, not a target: charging stops at STOP and does
+      # not resume until the level falls below START. A wide band (this was 40->80)
+      # spares the charger constant small top-ups, but leaves the charge on unplug
+      # anywhere in it — grabbing the laptop at the wrong moment gave 41%. Narrow
+      # is the trade the other way: more top-up cycles, but a predictable ~75%+
+      # whenever it comes off the wall.
+      START_CHARGE_THRESH_BAT0 = 75;
+      STOP_CHARGE_THRESH_BAT0 = 85;
     };
   };
 
