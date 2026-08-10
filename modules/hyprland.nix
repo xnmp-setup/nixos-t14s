@@ -170,7 +170,21 @@ in
 
   # Your Wayland toolkit — reflects what's installed on your desktop.
   environment.systemPackages = with pkgs; [
-    waybar
+    # Status bar runtime. This is the engine only: the QML that actually draws
+    # the bar lives outside this repo, in the quickshell-statusbar git repo that
+    # chezmoi clones to ~/.local/share/quickshell-statusbar and symlinks to
+    # ~/.config/quickshell/statusbar.
+    #
+    # Both halves are required and they fail differently. Without the checkout
+    # there is no bar and `qs` exits; without this package the hyprland.lua
+    # autostart (`qs -c statusbar`) hits a command that does not exist, and
+    # since Hyprland's exec is fire-and-forget that failure is *completely
+    # silent* — no error, no log line, just a desktop with no bar and no clue
+    # why. That is exactly how it was missed for as long as it was.
+    #
+    # Ships both `qs` and `quickshell`; the config invokes `qs`.
+    quickshell
+    waybar        # predecessor to the quickshell bar above, not autostarted
     wofi          # fallback launcher
     vicinae       # your actual launcher — it IS in nixpkgs now; the README's
                   # "not packaged, bring your own" note was stale.
@@ -199,8 +213,23 @@ in
     # matches Arch's binary name, which the hyprland.conf bind invokes.
     ytmdesktop
     (writeShellScriptBin "youtube-music-desktop-app" ''exec ${ytmdesktop}/bin/ytmdesktop "$@"'')
-    # No notification daemon was installed on your desktop — add one if you want,
-    # e.g. `mako` or `swaynotificationcenter`, then configure it via chezmoi:
-    # mako
+    # Notification daemon. Until this there was none at all, so every desktop
+    # notification on this machine went nowhere — including hyprctl notify, which
+    # is the obvious channel for a script to report that it failed.
+    #
+    # Deliberately NOT autostarted, unlike quickshell above. mako ships a D-Bus
+    # service claiming org.freedesktop.Notifications that delegates to its own
+    # systemd user unit, so the session bus starts it on the first notification
+    # and never runs it on a machine that sends none. NixOS finds both files
+    # because systemPackages land on the unit and D-Bus search paths — the same
+    # route hyprpolkitagent already relies on.
+    #
+    # The one prerequisite is that the user bus knows WAYLAND_DISPLAY, or
+    # activation starts a daemon with no display to draw on. hyprland.lua
+    # already handles that with dbus-update-activation-environment at startup.
+    #
+    # Unconfigured for now: no ~/.config/mako/config, so this is upstream
+    # defaults (top-right, 5s timeout). Style it via chezmoi when it matters.
+    mako
   ];
 }
