@@ -34,7 +34,7 @@
     csvlens tidy-viewer   # CSV viewing in the terminal
     handlr-regex          # xdg-open replacement / default-app routing
     shfmt
-    less unzip whois socat ffmpeg
+    less unzip whois socat ffmpeg bubblewrap
     xclip xsel wtype      # clipboard + synthetic input (wl-clipboard is in hyprland.nix)
 
     # --- Languages / build ---
