@@ -389,11 +389,11 @@
         "nixpkgs": "nixpkgs_5"
       },
       "locked": {
-        "lastModified": 1784445566,
-        "narHash": "sha256-q9aHnVgtekpbevQ5VFB6wG/6VnyS13T8YTxoEqsVzxk=",
+        "lastModified": 1796906936,
+        "narHash": "sha256-d9rPwhxNC6TTRbwLZ087rea6An2XKCW/BWb9I8yqiDo=",
         "owner": "xnmp",
         "repo": "tauri-explorer",
-        "rev": "54a56f1820adee998645ac9b632b8af243945116",
+        "rev": "ba445c22e44ac32d5eff84377c197a55472b2171",
         "type": "github"
       },
       "original": {
