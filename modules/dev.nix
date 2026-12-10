@@ -6,13 +6,16 @@
   programs.nix-ld.enable = true;
 
   environment.systemPackages = [
-    # Your own file manager, built from its flake (same nixpkgs via follows).
-    inputs.tauri-explorer.packages.${pkgs.system}.default
+    # Your own file manager, built from its flake (its own locked nixpkgs).
+    inputs.tauri-explorer.packages.${pkgs.stdenv.hostPlatform.system}.default
     # Your keifu fork (git-graph TUI), from its flake, chong-dev branch.
-    inputs.keifu.packages.${pkgs.system}.default
+    inputs.keifu.packages.${pkgs.stdenv.hostPlatform.system}.default
     # rtk (Rust Token Killer) — not in nixpkgs, built from source, see
     # pkgs/rtk.nix for provenance.
     (pkgs.callPackage ../pkgs/rtk.nix { })
+    # Rex Rune terminal, from its flake (see flake.nix). The dotfiles theme it
+    # (set-theme) and give it a Hyprland opacity rule by its app id.
+    inputs.rex-rune.packages.${pkgs.stdenv.hostPlatform.system}.default
   ] ++ (with pkgs; [
     # --- Terminals (all three you use; WezTerm is primary) ---
     wezterm ghostty kitty
@@ -89,4 +92,14 @@
   # On first boot:  curl -fsSL https://claude.ai/install.sh | bash
   # (ccstatusline + your bd tool still come via your own install + chezmoi; rtk
   # moved to a proper Nix derivation above — see pkgs/rtk.nix.)
+
+  # Google Chrome on Linux scans exactly one external-extension directory, and
+  # its path is compiled into the binary: /usr/share/google-chrome/extensions
+  # (NixOS has no /usr/share). The dotfiles' set-theme installs each desktop
+  # theme into Chrome by dropping a descriptor there, so the directory must
+  # exist and be writable by you; this is the "sudo mkdir + chown" one-time
+  # setup set-theme asks for elsewhere. Chrome does not check the owner on Linux.
+  systemd.tmpfiles.rules = [
+    "d /usr/share/google-chrome/extensions 0755 chong users -"
+  ];
 }

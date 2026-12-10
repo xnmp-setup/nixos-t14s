@@ -10,14 +10,26 @@
     # multi-hundred-MB fetch over Wi-Fi during the install.
     nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Your own file manager, built from its flake (packages.default).
-    # follows = same nixpkgs as the system: one evaluation, one webkitgtk.
+    # Your own apps build against their OWN locked nixpkgs, deliberately not
+    # `follows = "nixpkgs"`. Following made every system bump rebuild them
+    # with an untested toolchain: the 2026-12 bump broke both (bun 1.4 changed
+    # tauri-explorer's pinned bun-deps hash; the cargo hook's forced system
+    # libgit2 broke keifu). The cost is a second nixpkgs evaluation and a
+    # second webkitgtk in the store; the app repos own their nixpkgs bumps.
     tauri-explorer.url = "github:xnmp/tauri-explorer";
-    tauri-explorer.inputs.nixpkgs.follows = "nixpkgs";
 
     # Your keifu fork (git-graph TUI) — development happens on chong-dev.
     keifu.url = "github:xnmp/keifu/chong-dev";
-    keifu.inputs.nixpkgs.follows = "nixpkgs";
+
+    # Rex Rune terminal (third-party), pinned to a release tag; bump the tag to
+    # upgrade. Builds with its own locked nixpkgs + zig overlay, like the apps
+    # above: its Zig/Ghostty pins are tested only against that lock.
+    rex-rune.url = "github:shuv1337/rex-rune/v0.17.0";
+
+    # Rex server (Superlogical, proprietary prebuilt) that Rex Rune attaches
+    # to; see modules/rex.nix. The channel URL resolves to an immutable
+    # per-release URL in flake.lock; `nix flake update rex` moves to the newest.
+    rex.url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
 
     # Secure Boot. Replaces systemd-boot with a signed EFI stub so the firmware
     # verifies the whole boot chain. Enabled to make TPM2-backed LUKS

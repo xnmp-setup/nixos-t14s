@@ -38,7 +38,7 @@ Reconciled against `pacman -Qe` on the Arch desktop, so this list is measured, n
     desktop but unused, and is not carried over.
   - GTK theming (nwg-look, gnome-themes-extra), seahorse and libayatana-appindicator are
     on the desktop and deliberately left off.
-- **Other:** rclone, syncthing (service), chezmoi
+- **Other:** rclone, syncthing (service), tailscale (service), chezmoi
 
 **Deliberately NOT carried over from the desktop:** nvidia-*, qemu/libvirt/virt-manager,
 docker-desktop, vagrant, grub/os-prober, nvm. Desktop-only or wrong for an AMD laptop

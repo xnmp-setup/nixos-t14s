@@ -58,16 +58,12 @@ in
   # /boot/EFI/nixos and orphans the old loader entries, so a live USB is
   # mandatory before that reboot — there is no unsigned fallback afterwards.
 
-  # systemd-stage-1 initrd — replaces the legacy shell-script initrd with a
-  # systemd one. Enabled as the prerequisite for TPM2-backed LUKS auto-unlock:
-  # only systemd-cryptsetup honours the `tpm2-device=` crypttab option (the
-  # scripted initrd cannot talk to the TPM). No behavioural change by itself —
-  # the LUKS passphrase prompt still appears until a TPM2 keyslot is enrolled,
-  # and the cryptroot device (see hardware-configuration.nix) is unlocked
-  # natively by systemd. This config has no legacy initrd hooks
-  # (postDeviceCommands / preLVMCommands / resume), so nothing is silently
-  # dropped in the switch.
-  boot.initrd.systemd.enable = true;
+  # Stage 1 is the systemd initrd. It is the prerequisite for TPM2-backed
+  # LUKS auto-unlock: only systemd-cryptsetup honours the `tpm2-device=`
+  # crypttab option. nixpkgs (2026-12) removed the scripted initrd, so the
+  # former `boot.initrd.systemd.enable = true` is now the only mode and the
+  # option is an error if set. Keep legacy hooks (postDeviceCommands /
+  # preLVMCommands) out of this config: they no longer exist.
 
   # Failsafe for the systemd-initrd switch: force the internal (PS/2) keyboard's
   # modules into the initrd so the LUKS passphrase prompt is always typable.
@@ -107,6 +103,13 @@ in
 
   # --- Networking ---
   networking.networkmanager.enable = true;
+  # Mesh VPN. Authenticate once after the first rebuild with `sudo tailscale up`;
+  # the login persists in /var/lib/tailscale.
+  services.tailscale = {
+    enable = true;
+    openFirewall = true; # UDP port for direct peer connections instead of DERP relays
+    useRoutingFeatures = "client"; # loose rp_filter, needed for exit nodes / subnet routes
+  };
   hardware.bluetooth.enable = true;
 
   # --- Locale / time (adjust to where you actually are) ---

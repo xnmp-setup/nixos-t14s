@@ -5,6 +5,7 @@
     ../../modules/system.nix
     ../../modules/hyprland.nix
     ../../modules/dev.nix
+    ../../modules/rex.nix
   ];
 
   networking.hostName = "t14s";
